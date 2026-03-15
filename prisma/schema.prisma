@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+}
+
+model AdminUser {
+  id           Int            @id @default(autoincrement())
+  username     String         @unique
+  displayName  String
+  passwordHash String
+  role         AdminRole      @default(ADMIN)
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     AdminSession[]
+  auditLogs    AuditLog[]
+}
+
+model AdminSession {
+  id               Int       @id @default(autoincrement())
+  userId           Int
+  sessionTokenHash String    @unique
+  expiresAt        DateTime
+  createdAt        DateTime  @default(now())
+  lastSeenAt       DateTime  @default(now())
+  user             AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id          Int         @id @default(autoincrement())
+  actorUserId Int
+  action      AuditAction
+  entityType  String
+  entityId    String?
+  summary     String
+  payload     Json?
+  createdAt   DateTime    @default(now())
+  actorUser   AdminUser   @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, createdAt])
+}
+
+model Player {
+  id          Int                @id @default(autoincrement())
+  name        String             @unique
+  isActive    Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  results     TournamentResult[]
+  hallOfFame  HallOfFame[]
+}
+
+model Season {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  startDate   DateTime?
+  endDate     DateTime?
+  isActive    Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  tournaments Tournament[]
+  hallOfFame  HallOfFame[]
+}
+
+model Tournament {
+  id          Int                @id @default(autoincrement())
+  seasonId    Int
+  name        String
+  playedAt    DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  season      Season             @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  results     TournamentResult[]
+
+  @@unique([seasonId, name])
+  @@index([seasonId, playedAt])
+}
+
+model DeckType {
+  id          Int                @id @default(autoincrement())
+  name        String             @unique
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  results     TournamentResult[]
+  champions   HallOfFame[]
+}
+
+model HallOfFame {
+  id          Int       @id @default(autoincrement())
+  seasonId    Int
+  playerId    Int
+  deckTypeId  Int
+  isAbsolute  Boolean   @default(false)
+  notes       String?
+  createdAt   DateTime  @default(now())
+  season      Season    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  player      Player    @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  deckType    DeckType  @relation(fields: [deckTypeId], references: [id], onDelete: Restrict)
+
+  @@index([playerId])
+  @@index([deckTypeId])
+}
+
+model TournamentResult {
+  id             Int        @id @default(autoincrement())
+  tournamentId   Int
+  playerId       Int
+  deckTypeId     Int
+  matchesPlayed  Int        @default(0)
+  wins           Int        @default(0)
+  draws          Int        @default(0)
+  losses         Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  tournament     Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  player         Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  deckType       DeckType   @relation(fields: [deckTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([tournamentId, playerId])
+  @@index([playerId])
+  @@index([deckTypeId])
+}
